@@ -4,12 +4,14 @@ from httpx import ASGITransport, AsyncClient
 
 from src.presentation.api.dependencies import get_uow
 from src.presentation.api.routes.public import router as public_router
+from src.tracing import TraceIdMiddleware
 from tests.conftest import FakeUnitOfWork
 
 
 @pytest.fixture
 def app(fake_uow: FakeUnitOfWork) -> FastAPI:
     app = FastAPI()
+    app.add_middleware(TraceIdMiddleware)
     app.include_router(public_router)
     app.dependency_overrides[get_uow] = lambda: fake_uow
     return app
