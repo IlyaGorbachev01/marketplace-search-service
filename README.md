@@ -16,6 +16,9 @@ Read-side CQRS для маркетплейса. Слушает Kafka-топик 
 ```bash
 uv sync
 
+# Переменные окружения
+cp .env.example .env
+
 # PostgreSQL
 docker compose up -d
 
@@ -35,7 +38,11 @@ API стартует на `http://localhost:8003`.
 
 | Переменная                | По умолчанию                                                      | Описание                           |
 |---------------------------|-------------------------------------------------------------------|------------------------------------|
-| `DATABASE_URL`            | `postgresql+asyncpg://postgres:postgres@localhost:5435/search_db` | Строка подключения к PostgreSQL    |
+| `POSTGRES_HOST`           | `localhost`                                                       | Хост PostgreSQL                    |
+| `POSTGRES_PORT`           | `5435`                                                            | Порт PostgreSQL                    |
+| `POSTGRES_DATABASE_NAME`  | `search_db`                                                       | Имя БД                             |
+| `POSTGRES_USERNAME`       | `postgres`                                                        | Пользователь PostgreSQL            |
+| `POSTGRES_PASSWORD`       | `postgres`                                                        | Пароль PostgreSQL                  |
 | `KAFKA_BOOTSTRAP_SERVERS` | `localhost:9092`                                                  | Kafka-брокеры                      |
 | `KAFKA_TOPIC_ADS`         | `ads`                                                             | Топик с событиями объявлений       |
 | `KAFKA_CONSUMER_GROUP`    | `search-service`                                                  | consumer group                     |

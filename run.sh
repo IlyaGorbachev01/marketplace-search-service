@@ -12,21 +12,17 @@ fi
 pids=()
 
 stop() {
+  rc=$?
   trap - EXIT INT TERM
   for pid in "${pids[@]}"; do
     kill "$pid" 2>/dev/null || true
   done
   wait 2>/dev/null || true
-  exit 0
+  exit "$rc"
 }
 trap stop EXIT INT TERM
 
-# 1. Сначала поднимаем API, чтобы порт начал слушаться как можно раньше.
-"${PYTHON[@]}" -m bin.api &
-pids+=($!)
-
-# 2. Миграции. API не обращается к БД на старте, поэтому можно применять
-#    их параллельно; запросы, пришедшие в первые секунды, уже не получат 502.
+# 1. Миграции до запуска API.
 attempt=1
 until "${PYTHON[@]}" -m alembic upgrade head; do
   echo "[run.sh] migrations failed (attempt $attempt), retrying in 2s" >&2
@@ -35,15 +31,10 @@ until "${PYTHON[@]}" -m alembic upgrade head; do
 done
 echo "[run.sh] migrations applied" >&2
 
-# 3. Consumer в отдельном супервизоре: его падение не роняет API.
-(
-  trap 'exit 0' TERM INT
-  while true; do
-    "${PYTHON[@]}" -m bin.consumer
-    echo "[run.sh] consumer exited, restarting in 2s" >&2
-    sleep 2
-  done
-) &
+# 2. API и consumer; падение любого процесса завершает контейнер.
+"${PYTHON[@]}" -m bin.api &
+pids+=($!)
+"${PYTHON[@]}" -m bin.consumer &
 pids+=($!)
 
-wait "${pids[0]}"
+wait -n "${pids[@]}"

@@ -1,8 +1,7 @@
 import logging
 import typing
 
-from aiokafka import AIOKafkaConsumer
-
+from src.application.ports.message_consumer import MessageConsumer
 from src.application.ports.usecases import IndexAdPort, RemoveAdPort
 from src.tracing import TRACE_HEADER, trace_scope
 
@@ -22,7 +21,7 @@ def trace_id_from_headers(
 class KafkaAdsConsumer:
     def __init__(
         self,
-        consumer: AIOKafkaConsumer,
+        consumer: MessageConsumer,
         index_ad: IndexAdPort,
         remove_ad: RemoveAdPort,
     ) -> None:
