@@ -1,5 +1,7 @@
 import httpx
+import pytest
 
+from src.application.exceptions import AdFetchError
 from src.application.ports.ad_source import AdSnapshot
 from src.infrastructure.http.ad_client import AdServiceAdSource
 from src.tracing import TRACE_HEADER, trace_scope
@@ -53,3 +55,27 @@ async def test_get_ad_request_without_scope_has_no_trace_header() -> None:
         await source.get(7)
 
     assert captured["trace_id"] == ""
+
+
+async def test_get_ad_returns_none_on_404() -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(404, json={"detail": "Not found"})
+
+    transport = httpx.MockTransport(handler)
+    async with httpx.AsyncClient(transport=transport) as client:
+        source = AdServiceAdSource(client, "http://ads")
+        snapshot = await source.get(999)
+
+    assert snapshot is None
+
+
+async def test_get_ad_raises_on_server_error() -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(500, json={"detail": "Internal Server Error"})
+
+    transport = httpx.MockTransport(handler)
+    async with httpx.AsyncClient(transport=transport) as client:
+        source = AdServiceAdSource(client, "http://ads")
+
+        with pytest.raises(AdFetchError):
+            await source.get(7)

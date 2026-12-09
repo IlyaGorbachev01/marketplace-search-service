@@ -68,6 +68,20 @@ def created(
     )
 
 
+def moderated(
+    ad_id: int = 8,
+    status: str = "blocked",
+    headers: list[tuple[str, bytes]] | None = None,
+) -> FakeMessage:
+    return FakeMessage(
+        value={
+            "event": "ad.moderated",
+            "payload": {"ad_id": ad_id, "status": status},
+        },
+        headers=headers or [],
+    )
+
+
 def test_trace_id_from_headers() -> None:
     assert trace_id_from_headers([("X-Trace-Id", b"trace-1")]) == "trace-1"
     assert trace_id_from_headers([("x-trace-id", b" trace-2 ")]) == "trace-2"
@@ -131,6 +145,26 @@ async def test_consumer_handles_deleted_event() -> None:
 
     assert remove_ad.calls == [5]
     assert remove_ad.trace_ids == ["trace-5"]
+    assert consumer.commit_count == 1
+
+
+async def test_consumer_handles_moderated_event_indexes_ad() -> None:
+    consumer = FakeConsumer([moderated(ad_id=8, status="blocked")])
+    index_ad = RecordingIndexAd()
+
+    await KafkaAdsConsumer(consumer, index_ad, RecordingRemoveAd()).run()
+
+    assert index_ad.calls == [8]
+    assert consumer.commit_count == 1
+
+
+async def test_consumer_handles_moderated_event_approves_and_indexes_ad() -> None:
+    consumer = FakeConsumer([moderated(ad_id=9, status="active")])
+    index_ad = RecordingIndexAd()
+
+    await KafkaAdsConsumer(consumer, index_ad, RecordingRemoveAd()).run()
+
+    assert index_ad.calls == [9]
     assert consumer.commit_count == 1
 
 

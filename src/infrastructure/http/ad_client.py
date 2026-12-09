@@ -3,6 +3,7 @@ import urllib.parse
 
 import httpx
 
+from src.application.exceptions import AdFetchError
 from src.application.ports.ad_source import AdSnapshot, AdSource
 from src.tracing import trace_headers
 
@@ -20,9 +21,16 @@ class AdServiceAdSource(AdSource):
             resp = await self._client.get(url, headers=trace_headers())
         except httpx.HTTPError as exc:
             logger.warning("failed to fetch ad %s: %s", ad_id, exc)
+            raise AdFetchError(f"failed to fetch ad {ad_id}") from exc
+        if resp.status_code == 404:
             return None
         if resp.status_code != 200:
-            return None
+            logger.warning(
+                "failed to fetch ad %s: status=%s",
+                ad_id,
+                resp.status_code,
+            )
+            raise AdFetchError(f"failed to fetch ad {ad_id}: {resp.status_code}")
         data = resp.json()
         return AdSnapshot(
             ad_id=data["id"],

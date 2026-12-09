@@ -50,7 +50,7 @@ class KafkaAdsConsumer:
 
         logger.info("%s ad_id=%s", event, ad_id)
 
-        if event in ("ad.created", "ad.updated"):
+        if event in ("ad.created", "ad.updated", "ad.moderated"):
             await self._index_ad.execute(ad_id)
         elif event == "ad.deleted":
             await self._remove_ad.execute(ad_id)

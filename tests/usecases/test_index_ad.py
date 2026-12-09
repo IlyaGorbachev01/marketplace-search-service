@@ -1,5 +1,6 @@
 import pytest
 
+from src.application.exceptions import AdFetchError
 from src.application.usecases.index_ad import IndexAd
 from tests.conftest import FakeAdSource, FakeUnitOfWork, make_snapshot
 
@@ -79,3 +80,17 @@ async def test_index_ad_missing_and_not_in_index_is_noop(
 
     assert fake_uow.search.snapshot() == {}
     assert fake_uow.committed
+
+
+@pytest.mark.asyncio
+async def test_index_ad_fetch_error_does_not_touch_index(
+    fake_uow: FakeUnitOfWork,
+    fake_ad_source: FakeAdSource,
+) -> None:
+    fake_ad_source.error = AdFetchError("jev unavailable")
+
+    with pytest.raises(AdFetchError):
+        await IndexAd(fake_uow, fake_ad_source).execute(42)
+
+    assert fake_uow.search.snapshot() == {}
+    assert not fake_uow.committed
