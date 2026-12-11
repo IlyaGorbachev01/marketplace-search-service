@@ -1,3 +1,4 @@
+import asyncio
 import json
 import uuid
 
@@ -262,3 +263,118 @@ async def test_consumer_reports_successful_event_metrics() -> None:
     assert metrics.kafka_events.value(event="ad.created", outcome="indexed") == 1
     assert metrics.kafka_events.value(event="ad.moderated", outcome="indexed") == 1
     assert metrics.kafka_errors.value(stage="handle") == 0
+
+
+class BlockingConsumer:
+    def __init__(self) -> None:
+        self.fetches = 0
+        self.committed: list[KafkaMessage] = []
+
+    def __aiter__(self) -> "BlockingConsumer":
+        return self
+
+    async def __anext__(self) -> KafkaMessage:
+        self.fetches += 1
+        await asyncio.Event().wait()
+        raise AssertionError("unreachable")
+
+    async def commit(self, message: KafkaMessage) -> None:
+        self.committed.append(message)
+
+
+class StopOnExecuteIndexAd(IndexAdPort):
+    def __init__(self, stop: asyncio.Event) -> None:
+        self._stop = stop
+        self.calls: list[int] = []
+
+    async def execute(self, ad_id: int) -> None:
+        self.calls.append(ad_id)
+        self._stop.set()
+
+
+class StopAndFailIndexAd(IndexAdPort):
+    def __init__(self, stop: asyncio.Event) -> None:
+        self._stop = stop
+        self.calls: list[int] = []
+
+    async def execute(self, ad_id: int) -> None:
+        self.calls.append(ad_id)
+        self._stop.set()
+        raise RuntimeError("index failed")
+
+
+def build_for_shutdown(
+    consumer,
+    index_ad: IndexAdPort,
+    max_attempts: int = 3,
+) -> AdEventsConsumer:
+    return AdEventsConsumer(
+        consumer=consumer,
+        handle_ad_event=HandleAdEvent(index_ad, RecordingRemoveAd()),
+        max_attempts=max_attempts,
+        sleep=no_sleep,
+    )
+
+
+async def test_consumer_does_not_fetch_when_stop_already_set() -> None:
+    consumer = BlockingConsumer()
+    stop = asyncio.Event()
+    stop.set()
+    events_consumer = build_for_shutdown(consumer, RecordingIndexAd())
+
+    await asyncio.wait_for(events_consumer.run(stop), timeout=1)
+
+    assert consumer.fetches == 0
+    assert consumer.committed == []
+
+
+async def test_consumer_exits_when_stop_set_while_waiting_for_message() -> None:
+    consumer = BlockingConsumer()
+    stop = asyncio.Event()
+    events_consumer = build_for_shutdown(consumer, RecordingIndexAd())
+    task = asyncio.create_task(events_consumer.run(stop))
+
+    while consumer.fetches == 0:
+        await asyncio.sleep(0)
+    stop.set()
+
+    await asyncio.wait_for(task, timeout=1)
+
+    assert consumer.fetches == 1
+    assert consumer.committed == []
+
+
+async def test_consumer_finishes_current_message_and_exits_on_stop() -> None:
+    stop = asyncio.Event()
+    index = StopOnExecuteIndexAd(stop)
+    first = message(ad_id=7, offset=1)
+    second = message(ad_id=8, offset=2)
+    consumer = FakeConsumer([first, second])
+    events_consumer = AdEventsConsumer(
+        consumer=consumer,
+        handle_ad_event=HandleAdEvent(index, RecordingRemoveAd()),
+        sleep=no_sleep,
+    )
+
+    await asyncio.wait_for(events_consumer.run(stop), timeout=1)
+
+    assert index.calls == [7]
+    assert consumer.committed == [first]
+
+
+async def test_consumer_does_not_retry_or_commit_failed_message_on_shutdown() -> None:
+    metrics = build_metrics()
+    stop = asyncio.Event()
+    index = StopAndFailIndexAd(stop)
+    events_consumer = AdEventsConsumer(
+        consumer=FakeConsumer([message()]),
+        handle_ad_event=HandleAdEvent(index, RecordingRemoveAd()),
+        metrics=metrics,
+        max_attempts=3,
+        sleep=no_sleep,
+    )
+
+    await asyncio.wait_for(events_consumer.run(stop), timeout=1)
+
+    assert index.calls == [7]
+    assert metrics.kafka_errors.value(stage="handle") == 1
