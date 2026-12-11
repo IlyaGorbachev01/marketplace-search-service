@@ -1,9 +1,15 @@
-from typing import Any, Protocol
+from dataclasses import dataclass, field
+from typing import Protocol
 
 
-class KafkaMessage(Protocol):
-    value: dict[str, Any]
-    headers: list[tuple[str, bytes]]
+@dataclass(frozen=True)
+class KafkaMessage:
+    topic: str
+    partition: int
+    offset: int
+    value: bytes | None
+    key: bytes | None = None
+    headers: list[tuple[str, bytes]] = field(default_factory=list)
 
 
 class MessageConsumer(Protocol):
@@ -11,4 +17,4 @@ class MessageConsumer(Protocol):
 
     async def __anext__(self) -> KafkaMessage: ...
 
-    async def commit(self) -> None: ...
+    async def commit(self, message: KafkaMessage) -> None: ...

@@ -15,6 +15,8 @@ class Settings(BaseSettings):
     kafka_bootstrap_servers: str = "localhost:9092"
     kafka_topic_ads: str = "ads"
     kafka_consumer_group: str = "search-service"
+    kafka_consumer_max_attempts: int = 3
+    kafka_consumer_retry_backoff: float = 0.5
     ad_service_url: str = "http://localhost:8002"
     metrics_enabled: bool = True
     metrics_port: int = 9100
