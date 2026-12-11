@@ -16,6 +16,8 @@ class Settings(BaseSettings):
     kafka_topic_ads: str = "ads"
     kafka_consumer_group: str = "search-service"
     ad_service_url: str = "http://localhost:8002"
+    metrics_enabled: bool = True
+    metrics_port: int = 9100
 
     @property
     def database_url(self) -> str:

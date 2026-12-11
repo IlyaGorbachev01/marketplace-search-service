@@ -47,6 +47,12 @@ API стартует на `http://localhost:8003`.
 | `KAFKA_TOPIC_ADS`         | `ads`                                                             | Топик с событиями объявлений       |
 | `KAFKA_CONSUMER_GROUP`    | `search-service`                                                  | consumer group                     |
 | `AD_SERVICE_URL`          | `http://localhost:8002`                                           | Базовый URL Ad Service (internal)  |
+| `METRICS_ENABLED`         | `true`                                                            | Экспонирование метрик              |
+| `METRICS_PORT`            | `9100`                                                            | Порт метрик consumer               |
+
+Метрики обработки Kafka: `search_kafka_events_total{event,outcome}` и
+`search_kafka_errors_total{stage}`. Consumer отдаёт их на `METRICS_PORT`,
+API — на `GET /metrics`.
 
 ## API
 

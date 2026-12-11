@@ -42,6 +42,8 @@ services:
       POSTGRES_PORT: 5432
       POSTGRES_USERNAME: postgres
       PORT: "8003"
+      METRICS_ENABLED: ${METRICS_ENABLED:-true}
+      METRICS_PORT: ${METRICS_PORT:-9100}
     depends_on:
       search-postgres:
         condition: service_healthy
@@ -62,6 +64,10 @@ services:
       POSTGRES_USERNAME: postgres
       KAFKA_BOOTSTRAP_SERVERS: redpanda:29092
       AD_SERVICE_URL: http://ad-service:8002
+      METRICS_ENABLED: ${METRICS_ENABLED:-true}
+      METRICS_PORT: ${METRICS_PORT:-9100}
+    expose:
+      - "9100"
     depends_on:
       search-postgres:
         condition: service_healthy

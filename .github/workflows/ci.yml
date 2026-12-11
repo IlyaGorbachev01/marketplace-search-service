@@ -14,8 +14,8 @@ jobs:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
       - run: uv sync --frozen --python 3.13
-      - run: uv run ruff check src/ bin/
-      - run: uv run ruff format --check src/ bin/
+      - run: uv run ruff check src/ bin/ tests/
+      - run: uv run ruff format --check src/ bin/ tests/
 
   test:
     runs-on: ubuntu-latest

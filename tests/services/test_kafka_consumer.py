@@ -7,6 +7,7 @@ from src.application.services.kafka_ads_consumer import (
     KafkaAdsConsumer,
     trace_id_from_headers,
 )
+from src.metrics import build_metrics
 from src.tracing import get_trace_id
 
 
@@ -196,3 +197,38 @@ async def test_consumer_commits_only_successful_messages() -> None:
 
     assert index_ad.calls == [2]
     assert consumer.commit_count == 1
+
+
+async def test_consumer_reports_kafka_metrics() -> None:
+    metrics = build_metrics()
+    consumer = FakeConsumer([created(ad_id=1), created(ad_id=2)])
+    relay = KafkaAdsConsumer(
+        consumer,
+        FailingIndexAd(),
+        RecordingRemoveAd(),
+        metrics=metrics,
+    )
+
+    await relay.run()
+
+    assert metrics.kafka_errors.value(stage="handle") == 2
+    assert metrics.kafka_events.render() == [
+        "# HELP search_kafka_events_total Kafka-события Ad, обработанные Search.",
+        "# TYPE search_kafka_events_total counter",
+    ]
+
+
+async def test_consumer_reports_successful_event_metric() -> None:
+    metrics = build_metrics()
+    consumer = FakeConsumer([created(ad_id=1), moderated(ad_id=2)])
+
+    await KafkaAdsConsumer(
+        consumer,
+        RecordingIndexAd(),
+        RecordingRemoveAd(),
+        metrics=metrics,
+    ).run()
+
+    assert metrics.kafka_events.value(event="ad.created", outcome="indexed") == 1
+    assert metrics.kafka_events.value(event="ad.moderated", outcome="indexed") == 1
+    assert metrics.kafka_errors.value(stage="handle") == 0

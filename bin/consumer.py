@@ -13,6 +13,8 @@ from src.infrastructure.persistence.database import (
     create_session_factory,
 )
 from src.infrastructure.persistence.uow import SQLAlchemyUnitOfWork
+from src.metrics import metrics
+from src.metrics_server import start_metrics_server
 from src.settings import Settings
 from src.tracing import configure_logging
 
@@ -20,6 +22,11 @@ from src.tracing import configure_logging
 async def main() -> None:
     configure_logging()
     settings = Settings()
+    start_metrics_server(
+        metrics,
+        settings.metrics_port,
+        enabled=settings.metrics_enabled,
+    )
     engine = create_engine(settings)
     session_factory = create_session_factory(engine)
 
